@@ -241,14 +241,62 @@
 }
 .shows .sponsor {
   margin: 20px 0;
+  --base: #102d52;
+  --middle: #174588;
+  --flare: #007b94;
+  --ink: #9ff6ff;
+}
+.shows .sponsor[data-theme="print"] {
+  --base: #321363;
+  --middle: #632094;
+  --flare: #dc267c;
+  --ink: #ffd1f1;
+}
+.shows .sponsor[data-theme="stage"] {
+  --base: #56162d;
+  --middle: #91253c;
+  --flare: #db5716;
+  --ink: #ffe3a5;
+}
+.shows .sponsor[data-theme="agency"] {
+  --base: #073434;
+  --middle: #07535a;
+  --flare: #008475;
+  --ink: #abffe6;
 }
 .shows .sponsor a {
-  border: 1px solid var(--edge);
+  border: 1px solid #ffffff30;
   border-radius: 13px;
   padding: 16px 22px;
-  background: linear-gradient(110deg, #222224, #171718);
   gap: 16px;
+  color: white;
+  background:
+    repeating-radial-gradient(circle at 100% 130%, transparent 0 10px, #ffffff24 11px 12px, transparent 13px 17px) right / 57px 100% no-repeat,
+    linear-gradient(110deg, var(--base), var(--middle) 72%, var(--flare));
 }
+.shows .sponsor a:hover {
+  color: white;
+  border-color: var(--ink);
+}
+.shows .sponsor a > svg:first-child {
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  color: var(--base);
+  background: var(--ink);
+  border-radius: 12px;
+}
+.shows .sponsor a > svg:last-child {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 50%;
+  color: white;
+  background: #13082999;
+}
+
 .shows .sponsor span,
 .shows .showRow a > span {
   flex: 1;
@@ -259,12 +307,11 @@
   letter-spacing: 1.3px;
   text-transform: uppercase;
   font-size: 10px;
-  color: var(--dim);
+  color: var(--ink);
   font-weight: 650;
   margin-bottom: 3px;
 }
 .shows .sponsor svg {
-  color: var(--gold);
   flex-shrink: 0;
 }
 .shows .tools {
