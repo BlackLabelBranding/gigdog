@@ -1,3 +1,4 @@
+import { venueTime } from "@/utils/dateHelpers";
 import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet";
@@ -217,6 +218,7 @@ export default function FanEventResults() {
                         <strong>{e.title}</strong>
                         <small>
                           {e.venue_name} · {e.city}, {e.state}
+                          {venueTime(e) && " · " + venueTime(e)}
                         </small>
                       </span>
                       {Number.isFinite(e.distance) && (

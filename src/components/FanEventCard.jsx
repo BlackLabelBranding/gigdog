@@ -96,7 +96,7 @@ function FanEventCard({ event, index }) {
         <div className="space-y-2 text-sm text-gray-400">
           <div className="flex items-start gap-2">
             <Calendar className="w-4 h-4 text-[#D4AF37] mt-0.5 flex-shrink-0" />
-            <span>{formatEventDate(event.start_datetime,event.day)}</span>
+            <span>{formatEventDate(event.start_datetime, event.day, event)}</span>
           </div>
 
           <div className="flex items-start gap-2">
