@@ -193,7 +193,15 @@ function Placement({ ad }) {
   const url = ad.click_url || ad.url;
   if (!/^(https:\/\/|mailto:)/i.test(url)) return null;
   return (
-    <aside className="sponsor" aria-label="Sponsored" ref={anchor}>
+    <aside
+      className="sponsor"
+      data-theme={
+        Icon === Shirt ? "print" : Icon === Mic2 ? "stage" :
+        ad.name === house.agency.name ? "agency" : "partner"
+      }
+      aria-label="Sponsored"
+      ref={anchor}
+    >
       <a
         href={url}
         onClick={() => signal(ad, token, true)}
