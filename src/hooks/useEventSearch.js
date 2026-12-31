@@ -17,6 +17,7 @@ export function useEventSearch(
   const [lat, lng] = point || [];
   useEffect(() => {
     let live = true;
+    let center;
     setResult({ loading: true, events: [] });
     async function fetchShows() {
       const first_day = dateKey(new Date());
@@ -76,11 +77,12 @@ export function useEventSearch(
         }
         if (data.length < 500) break;
       }
+      center = [y, x];
       return [...rows.values()];
     }
     fetchShows()
       .then((events) => {
-        if (live) setResult({ events });
+        if (live) setResult({ events, center });
       })
       .catch((error) => {
         if (live) setResult({ error, events: [] });

@@ -341,7 +341,12 @@ export default function FanEventHome() {
             </Link>
           )}
         </form>
-        <Sponsor slot="home" city={place?.label} state={place?.state} />
+        <Sponsor
+          slot="home"
+          point={[place?.lat, place?.lng]}
+          city={place?.label}
+          state={place?.state}
+        />
       </div>
     </main>
   );

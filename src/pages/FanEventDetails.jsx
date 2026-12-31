@@ -184,7 +184,12 @@ export default function FanEventDetails() {
                 </>
               )}
             </div>
-            <Sponsor slot="detail" city={ev.city} state={ev.state} />
+            <Sponsor
+              slot="detail"
+              point={[ev.lat, ev.lng]}
+              city={ev.city}
+              state={ev.state}
+            />
           </>
         )}
       </div>
