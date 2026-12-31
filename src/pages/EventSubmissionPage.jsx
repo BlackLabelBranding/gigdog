@@ -568,6 +568,7 @@ function EventSubmissionPage() {
 							Back
 						</Button>
 
+                        <p className="text-sm text-white/70 mb-3">by Black Label Entertainment</p>
 						<h1 className="text-3xl md:text-4xl font-bold mb-4 bg-gradient-to-r from-[#D4AF37] to-[#f4d03f] bg-clip-text text-transparent">
 							Submit an Event
 						</h1>

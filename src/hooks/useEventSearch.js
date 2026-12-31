@@ -1,117 +1,93 @@
-// src/hooks/useEventSearch.js
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/lib/customSupabaseClient";
 import { calculateDistance } from "@/utils/haversine";
+import { dateKey, read } from "@/components/ShowTools";
 
-const cityCoordCache = new Map();
-const norm = (s = "") => String(s ?? "").trim();
-const normUpper = (s = "") => norm(s).toUpperCase();
-const normLower = (s = "") => norm(s).toLowerCase();
-
-function cleanCity(input = "") {
-  const s = String(input ?? "").trim();
-  if (!s) return "";
-  const base = s.split(",")[0].trim();
-  const noState = base.replace(/\s+[A-Z]{2}$/, "").trim();
-  return noState.replace(/\s+/g, " ");
-}
-
-async function getCoordsFromCitiesTable(state, city) {
-  const st = normUpper(state);
-  const ct = cleanCity(city);
-  if (!st || !ct) return null;
-
-  const key = `${st}|${normLower(ct)}`;
-  const cached = cityCoordCache.get(key);
-  if (cached) return cached;
-
-  const { data, error } = await supabase
-    .from("cities")
-    .select("lat,lng,city_name,state")
-    .eq("state", st)
-    .ilike("city_name", ct)
-    .limit(1);
-
-  if (error) {
-    console.error("[useEventSearch] cities lookup error:", error);
-    return null;
-  }
-
-  const row = Array.isArray(data) ? data[0] : data;
-  if (row?.lat == null || row?.lng == null) return null;
-
-  const coords = { lat: row.lat, lng: row.lng };
-  cityCoordCache.set(key, coords);
-  return coords;
-}
-
-export function useEventSearch(state, city, radius, userLat = null, userLng = null) {
-  const [events, setEvents] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
+export function useEventSearch(
+  state,
+  city,
+  radius,
+  point,
+  zip,
+  gps,
+  saved,
+  retry,
+) {
+  const [result, setResult] = useState({ loading: true, events: [] });
+  const [lat, lng] = point || [];
   useEffect(() => {
-    const st = normUpper(state);
-    const ct = cleanCity(city);
-    const radNum = Number(radius);
-    const radiusMiles = Number.isFinite(radNum) ? radNum : 0;
-
-    if ((!st || !ct) && (userLat == null || userLng == null)) {
-      setEvents([]);
-      setLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-
-    const fetchEvents = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        // 1) Determine center point
-        let centerLat = userLat;
-        let centerLng = userLng;
-
-        if (centerLat == null || centerLng == null) {
-          const cityCoords = await getCoordsFromCitiesTable(st, ct);
-          if (cityCoords) {
-            centerLat = cityCoords.lat;
-            centerLng = cityCoords.lng;
-          }
+    let live = true;
+    setResult({ loading: true, events: [] });
+    async function fetchShows() {
+      const first_day = dateKey(new Date());
+      if (saved) {
+        const ids = read("savedShows", []);
+        const events = [];
+        for (let i = 0; i < ids.length; i += 50) {
+          const { error, data } = await supabase
+            .from("gigdog_listings_v1")
+            .select("*")
+            .in("id", ids.slice(i, i + 50))
+            .gte("day", first_day);
+          if (error) throw error;
+          events.push(...data);
         }
-
-        const today = new Date();
-        const first_day = new Date(today.getTime() - today.getTimezoneOffset()*60000)
-          .toISOString().slice(0,10);
-        const rows = new Map();
-        const size = 500;
-        for (let offset=0; !cancelled; offset+=size) {
-          const {data,error} = await supabase.rpc("gigdog_nearby_v1", {
-            st, ct, y:centerLat, x:centerLng, miles:radiusMiles, first_day
-          }).order("day").order("start_datetime").order("id").range(offset,offset+size-1);
-          if(error) throw error;
-          for(const ev of data) {
-            const distance = [ev.lat,ev.lng,centerLat,centerLng].every(v=>v!=null)
-              ? calculateDistance(centerLat,centerLng,ev.lat,ev.lng) : null;
-            rows.set(ev.id,{...ev,distance});
-          }
-          if(data.length<size) break;
-        }
-        if(!cancelled) setEvents([...rows.values()]);
-      } catch (err) {
-        console.error("[useEventSearch] Error:", err);
-        if (!cancelled) setError(err);
-      } finally {
-        if (!cancelled) setLoading(false);
+        return events.sort((a, b) => a.day.localeCompare(b.day));
       }
-    };
-
-    fetchEvents();
+      let y = lat,
+        x = lng;
+      if (gps && y == null) throw Error("gps");
+      if (y == null) {
+        const { data, error } = await supabase.rpc("gigdog_locations_v1", {
+          term: zip || city + ", " + state,
+        });
+        if (error) throw error;
+        const match = data.find(
+          (p) =>
+            p.state === state &&
+            p.label.toLowerCase() === (zip || city).toLowerCase(),
+        );
+        if (match) {
+          y = match.lat;
+          x = match.lng;
+        } else if (zip || !state || !city) throw Error("unknown");
+      }
+      const rows = new Map();
+      for (let offset = 0; live; offset += 500) {
+        const { data, error } = await supabase
+          .rpc("gigdog_nearby_v1", {
+            st: state,
+            ct: city,
+            y: y ?? null,
+            x: x ?? null,
+            miles: radius,
+            first_day,
+          })
+          .order("day")
+          .order("start_datetime")
+          .order("id")
+          .range(offset, offset + 499);
+        if (error) throw error;
+        for (const ev of data) {
+          const distance = [ev.lat, ev.lng, y, x].every((v) => v != null)
+            ? calculateDistance(y, x, ev.lat, ev.lng)
+            : null;
+          rows.set(ev.id, { ...ev, distance });
+        }
+        if (data.length < 500) break;
+      }
+      return [...rows.values()];
+    }
+    fetchShows()
+      .then((events) => {
+        if (live) setResult({ events });
+      })
+      .catch((error) => {
+        if (live) setResult({ error, events: [] });
+      });
     return () => {
-      cancelled = true;
+      live = false;
     };
-  }, [state, city, radius, userLat, userLng]);
-
-  return useMemo(() => ({ events, loading, error }), [events, loading, error]);
+  }, [state, city, radius, lat, lng, zip, gps, saved, retry]);
+  return result;
 }
