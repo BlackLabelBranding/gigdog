@@ -1,283 +1,348 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet";
-import { Link, useNavigate } from "react-router-dom";
-import { MapPin, Search, Radio, Loader2, AlertCircle } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
+import {
+  LocateFixed,
+  MapPin,
+  ChevronDown,
+  ArrowRight,
+  X,
+  Heart,
+} from "lucide-react";
+import { Bar, Sponsor, Picks, dates, save, read } from "@/components/ShowTools";
+import { US_STATES } from "@/config/states";
 import { supabase } from "@/lib/customSupabaseClient";
 
-// Matches the "gold" vibe used on your results page
-const GOLD = "#D4AF37";
-const GOLD_2 = "#f4d03f";
-
-const US_STATES = [
-  ["AL", "Alabama"], ["AK", "Alaska"], ["AZ", "Arizona"], ["AR", "Arkansas"],
-  ["CA", "California"], ["CO", "Colorado"], ["CT", "Connecticut"], ["DE", "Delaware"],
-  ["FL", "Florida"], ["GA", "Georgia"], ["HI", "Hawaii"], ["ID", "Idaho"],
-  ["IL", "Illinois"], ["IN", "Indiana"], ["IA", "Iowa"], ["KS", "Kansas"],
-  ["KY", "Kentucky"], ["LA", "Louisiana"], ["ME", "Maine"], ["MD", "Maryland"],
-  ["MA", "Massachusetts"], ["MI", "Michigan"], ["MN", "Minnesota"], ["MS", "Mississippi"],
-  ["MO", "Missouri"], ["MT", "Montana"], ["NE", "Nebraska"], ["NV", "Nevada"],
-  ["NH", "New Hampshire"], ["NJ", "New Jersey"], ["NM", "New Mexico"], ["NY", "New York"],
-  ["NC", "North Carolina"], ["ND", "North Dakota"], ["OH", "Ohio"], ["OK", "Oklahoma"],
-  ["OR", "Oregon"], ["PA", "Pennsylvania"], ["RI", "Rhode Island"], ["SC", "South Carolina"],
-  ["SD", "South Dakota"], ["TN", "Tennessee"], ["TX", "Texas"], ["UT", "Utah"],
-  ["VT", "Vermont"], ["VA", "Virginia"], ["WA", "Washington"], ["WV", "West Virginia"],
-  ["WI", "Wisconsin"], ["WY", "Wyoming"], ["DC", "District of Columbia"],
-];
-
-const RADIUS_OPTIONS = [5, 10, 25, 50, 100];
-
+const nameOf = (p) => (p.state ? p.label + ", " + p.state : p.label);
+async function lookup(term) {
+  const { data, error } = await supabase.rpc("gigdog_locations_v1", { term });
+  if (error) throw error;
+  return data;
+}
 export default function FanEventHome() {
   const navigate = useNavigate();
-
-  const [stateCode, setStateCode] = useState("");
-  const [city, setCity] = useState("");
-  const [radius, setRadius] = useState(25);
-
-  const [cities, setCities] = useState([]);
-  const [citiesLoading, setCitiesLoading] = useState(false);
-  const [citiesError, setCitiesError] = useState("");
-
-  const canSearch = useMemo(
-    () => Boolean(stateCode) && Boolean(city),
-    [stateCode, city]
-  );
-
+  const [last] = useState(() => read("lastSearch", {}));
+  const [place, setPlace] = useState(last.place || null);
+  const [input, setInput] = useState(place ? nameOf(place) : "");
+  const [list, setList] = useState([]),
+    [active, setActive] = useState(-1);
+  const [browse, setBrowse] = useState(false),
+    [region, setRegion] = useState(place?.state || "");
+  const [cities, setCities] = useState([]),
+    [busy, setBusy] = useState("");
+  const [radius, setRadius] = useState(last.radius || "25"),
+    [when, setWhen] = useState("all");
+  const [error, setError] = useState(""),
+    field = useRef(null);
+  const [saved] = useState(() => read("savedShows", []));
   useEffect(() => {
-    let cancelled = false;
-
-    async function loadCities() {
-      setCities([]);
-      setCity("");
-      setCitiesError("");
-
-      if (!stateCode) return;
-
-      setCitiesLoading(true);
-      try {
-        const { data, error } = await supabase
-          .from("gigdog_cities_v1")
-          .select("city_name, state")
-          .eq("state", stateCode)
-          .order("city_name", { ascending: true })
-          .limit(5000);
-
-        if (error) throw error;
-
-        const list = Array.isArray(data)
-          ? data.map((r) => r.city_name).filter(Boolean)
-          : [];
-
-        // de-dupe
-        const unique = Array.from(new Set(list));
-
-        if (!cancelled) setCities(unique);
-      } catch (e) {
-        if (!cancelled) setCitiesError(e?.message || "Could not load cities.");
-      } finally {
-        if (!cancelled) setCitiesLoading(false);
-      }
-    }
-
-    loadCities();
+    if (place || browse || input.trim().length < 2) return;
+    let live = true;
+    const timer = setTimeout(
+      () =>
+        lookup(input.trim())
+          .then((rows) => {
+            if (live) setList(rows);
+          })
+          .catch(() => {
+            if (live)
+              setError(
+                "Search unavailable. Try the dropdowns or your location.",
+              );
+          }),
+      200,
+    );
     return () => {
-      cancelled = true;
+      live = false;
+      clearTimeout(timer);
     };
-  }, [stateCode]);
-
-  const onSearch = (e) => {
-    e.preventDefault();
-    if (!canSearch) return;
-
-    const params = new URLSearchParams({
-      state: stateCode,
-      city,
-      radius: String(radius),
+  }, [input, place, browse]);
+  useEffect(() => {
+    if (!region || !browse) return;
+    let live = true;
+    setCities([]);
+    supabase
+      .from("gigdog_cities_v1")
+      .select("city_name")
+      .eq("state", region)
+      .order("city_name")
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (error) setError("Could not load cities. Try a ZIP code.");
+        else setCities(data.map((c) => c.city_name));
+      });
+    return () => {
+      live = false;
+    };
+  }, [region, browse]);
+  function choose(p) {
+    setPlace(p);
+    setInput(p ? nameOf(p) : "");
+    setRegion(p?.state || "");
+    setList([]);
+    setActive(-1);
+    setError("");
+  }
+  function go(p) {
+    const q = new URLSearchParams({ radius, when });
+    if (p.gps) q.set("near", "me");
+    else {
+      if (p.state) {
+        q.set("state", p.state);
+        q.set("city", p.label);
+      } else q.set("zip", p.label);
+      save("lastSearch", { place: p, radius });
+    }
+    navigate("/fans/results?" + q, {
+      state: { point: p.lat != null ? [p.lat, p.lng] : null },
     });
-
-    navigate(`/fans/results?${params.toString()}`);
-  };
-
+  }
+  function gps() {
+    if (!navigator.geolocation)
+      return setError("Location is unavailable. Enter a city or ZIP instead.");
+    setError("");
+    setBusy("gps");
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setBusy("");
+        choose({
+          gps: true,
+          label: "My location",
+          lat: +coords.latitude.toFixed(2),
+          lng: +coords.longitude.toFixed(2),
+        });
+        setBrowse(false);
+      },
+      () => {
+        setBusy("");
+        setError(
+          "Location unavailable. Enter a city or ZIP, or allow location access and retry.",
+        );
+      },
+      { timeout: 10000, maximumAge: 60000 },
+    );
+  }
+  async function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    if (place) return go(place);
+    if (browse || input.trim().length < 2)
+      return setError(
+        "Choose a city, use your location or enter a five-digit ZIP.",
+      );
+    if (list[active]) return go(list[active]);
+    setBusy("lookup");
+    try {
+      const rows = await lookup(input.trim());
+      const exact = rows.filter(
+        (p) =>
+          p.label.toLowerCase() === input.trim().toLowerCase() ||
+          nameOf(p).toLowerCase() === input.trim().toLowerCase(),
+      );
+      if (exact.length === 1) return go(exact[0]);
+      if (rows.length === 1) return go(rows[0]);
+      setList(rows);
+      setError(
+        rows.length
+          ? "Select a city below."
+          : "No match. Try a nearby city or five-digit ZIP.",
+      );
+      field.current?.focus();
+    } catch {
+      setError("Could not search. Try the dropdowns.");
+    } finally {
+      setBusy("");
+    }
+  }
   return (
-    <>
+    <main className="shows">
       <Helmet>
-        <title>Find Live Events Near You - Black Label Entertainment</title>
-        <meta
-          name="description"
-          content="Discover concerts, shows, and live entertainment events in your area."
-        />
+        <title>Find live music near you | Black Label Entertainment</title>
       </Helmet>
-
-      <div className="min-h-screen bg-gradient-to-b from-[#121212] via-[#1a1a1a] to-[#121212] text-white flex items-center justify-center px-6 py-14">
-        <div className="w-full max-w-3xl">
-          {/* Top label */}
-          <div className="text-xs uppercase tracking-[0.35em] text-white/45 mb-3">
-            Black Label Entertainment
-          </div>
-
-          {/* Title */}
-          <h1
-            className="text-4xl md:text-5xl font-bold mb-3"
-            style={{
-              backgroundImage: `linear-gradient(90deg, ${GOLD}, ${GOLD_2})`,
-              WebkitBackgroundClip: "text",
-              color: "transparent",
-            }}
-          >
-            Find Shows Near You
+      <div className="wrap">
+        <Bar />
+        <div className="hero">
+          <h1>
+            Find live music
+            <br />
+            <em>near you.</em>
           </h1>
-
-          <p className="text-white/65 text-lg mb-10">
-            Discover live concerts and events in your area.
-          </p>
-
-          {/* Card */}
-          <div className="bg-white/5 backdrop-blur-lg rounded-2xl p-7 md:p-8 shadow-2xl border border-[#D4AF37]/20">
-            {citiesError ? (
-              <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-4 mb-6 flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
-                <div className="text-sm text-red-200">
-                  <p className="font-semibold">Unable to load city list</p>
-                  <p className="opacity-90">{citiesError}</p>
-                </div>
-              </div>
-            ) : null}
-
-            <form onSubmit={onSearch} className="space-y-6">
-              {/* State */}
-              <div>
-                <label className="block text-sm font-medium text-white/75 mb-2 flex items-center gap-2">
-                  <MapPin className="w-4 h-4" style={{ color: GOLD }} />
-                  State
-                </label>
-
-                <div className="relative">
-                  <select
-                    value={stateCode}
-                    onChange={(e) => setStateCode(e.target.value)}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 transition-all appearance-none"
-                    style={{ "--tw-ring-color": GOLD }}
-                  >
-                    <option value="" className="bg-[#1a1a1a]">
-                      Select a state
-                    </option>
-                    {US_STATES.map(([code, name]) => (
-                      <option key={code} value={code} className="bg-[#1a1a1a]">
-                        {name} ({code})
-                      </option>
-                    ))}
-                  </select>
-
-                  {citiesLoading ? (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                      <Loader2 className="w-4 h-4 animate-spin" style={{ color: GOLD }} />
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-
-              {/* City */}
-              <div>
-                <label className="block text-sm font-medium text-white/75 mb-2 flex items-center gap-2">
-                  <Search className="w-4 h-4" style={{ color: GOLD }} />
-                  City
-                </label>
-
-                <select
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  disabled={!stateCode || citiesLoading || cities.length === 0}
-                  className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-                  style={{ "--tw-ring-color": GOLD }}
+        </div>
+        <form className="finder" onSubmit={submit}>
+          <div className="line">
+            <label htmlFor={browse ? "state" : "cityzip"}>Location</label>
+            <button
+              type="button"
+              className="textAction"
+              onClick={gps}
+              disabled={!!busy}
+            >
+              <LocateFixed size={16} />
+              {busy === "gps" ? "Locating…" : "Use my location"}
+            </button>
+          </div>
+          {!browse ? (
+            <div
+              className="lookup"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setList([]);
+              }}
+            >
+              <MapPin size={19} />
+              <input
+                ref={field}
+                id="cityzip"
+                placeholder="City or ZIP code"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-controls="suggestions"
+                aria-expanded={!!list.length}
+                aria-activedescendant={
+                  list[active] ? "loc" + active : undefined
+                }
+                autoComplete="off"
+                value={input}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  setPlace(null);
+                  setActive(-1);
+                  setList([]);
+                  setError("");
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setList([]);
+                  if (list.length && ["ArrowDown", "ArrowUp"].includes(e.key)) {
+                    e.preventDefault();
+                    setActive(
+                      (active +
+                        (e.key === "ArrowDown" ? 1 : -1) +
+                        list.length) %
+                        list.length,
+                    );
+                  }
+                  if (list[active] && e.key === "Enter") {
+                    e.preventDefault();
+                    choose(list[active]);
+                  }
+                }}
+              />
+              {input && (
+                <button
+                  type="button"
+                  aria-label="Clear location"
+                  onClick={() => {
+                    choose(null);
+                    save("lastSearch", {});
+                    field.current.focus();
+                  }}
                 >
-                  {!stateCode ? (
-                    <option value="" className="bg-[#1a1a1a]">
-                      Select a state first
-                    </option>
-                  ) : citiesLoading ? (
-                    <option value="" className="bg-[#1a1a1a]">
-                      Loading cities...
-                    </option>
-                  ) : cities.length === 0 ? (
-                    <option value="" className="bg-[#1a1a1a]">
-                      No cities found
-                    </option>
-                  ) : (
-                    <>
-                      <option value="" className="bg-[#1a1a1a]">
-                        Select a city
-                      </option>
-                      {cities.map((c) => (
-                        <option key={c} value={c} className="bg-[#1a1a1a]">
-                          {c}
-                        </option>
-                      ))}
-                    </>
-                  )}
-                </select>
+                  <X size={18} />
+                </button>
+              )}
+              <div id="suggestions" role="listbox" hidden={!list.length}>
+                {list.map((p, i) => (
+                  <button
+                    key={nameOf(p)}
+                    id={"loc" + i}
+                    role="option"
+                    type="button"
+                    aria-selected={active === i}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => choose(p)}
+                  >
+                    {nameOf(p)}
+                  </button>
+                ))}
               </div>
-
-              {/* Radius */}
-              <div>
-                <label className="block text-sm font-medium text-white/75 mb-3 flex items-center gap-2">
-                  <Radio className="w-4 h-4" style={{ color: GOLD }} />
-                  Search Radius
-                </label>
-
-                <div className="flex flex-wrap gap-3">
-                  {RADIUS_OPTIONS.map((r) => (
-                    <button
-                      type="button"
-                      key={r}
-                      onClick={() => setRadius(r)}
-                      className={`px-6 py-2 rounded-xl font-medium transition-all ${
-                        radius === r
-                          ? "text-black shadow-lg scale-[1.03]"
-                          : "bg-black/40 text-white/75 hover:text-white border border-white/10 hover:border-white/20"
-                      }`}
-                      style={
-                        radius === r
-                          ? {
-                              backgroundImage: `linear-gradient(90deg, ${GOLD}, ${GOLD_2})`,
-                            }
-                          : undefined
-                      }
-                    >
-                      {r} mi
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* CTA */}
-              <button
-                type="submit"
-                disabled={!canSearch}
-                className="w-full font-bold py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 disabled:opacity-60 disabled:cursor-not-allowed"
-                style={{
-                  backgroundImage: `linear-gradient(90deg, ${GOLD}, ${GOLD_2})`,
-                  color: "#111",
+            </div>
+          ) : (
+            <div className="browse">
+              <select
+                id="state"
+                aria-label="State"
+                value={region}
+                onChange={(e) => {
+                  choose(null);
+                  setRegion(e.target.value);
                 }}
               >
-                <span className="inline-flex items-center justify-center gap-2">
-                  <Search className="w-5 h-5" />
-                  Find Events
-                </span>
-              </button>
-
-              {/* Footer link: ONLY ONE (removed venue/promoter) */}
-              <div className="pt-2 flex justify-center">
-                <Link
-                  to="/fans/submit"
-                  className="font-medium transition-colors underline-offset-4 hover:underline"
-                  style={{ color: GOLD }}
-                >
-                  Submit a show
-                </Link>
-              </div>
-            </form>
+                <option value="">State</option>
+                {US_STATES.map(([s, n]) => (
+                  <option key={s} value={s}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="City"
+                disabled={!cities.length || !region}
+                value={place?.state === region ? place.label : ""}
+                onChange={(e) => {
+                  if (e.target.value)
+                    choose({ state: region, label: e.target.value });
+                }}
+              >
+                <option disabled value="">
+                  City
+                </option>
+                {cities.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          <button
+            className="switch"
+            type="button"
+            onClick={() => {
+              if (place && !place.state) choose(null);
+              setError("");
+              setList([]);
+              setBrowse(!browse);
+            }}
+          >
+            <ChevronDown size={15} />
+            {browse ? "Search by city or ZIP" : "Browse by state and city"}
+          </button>
+          {error && <p role="alert">{error}</p>}
+          <div className="options">
+            <div>
+              <h2>Distance</h2>
+              <Picks
+                label="Distance"
+                value={radius}
+                onChange={setRadius}
+                items={{
+                  5: "5 mi",
+                  10: "10 mi",
+                  25: "25 mi",
+                  50: "50 mi",
+                  100: "100 mi",
+                }}
+              />
+            </div>
+            <div>
+              <h2>When</h2>
+              <Picks
+                label="When"
+                value={when}
+                onChange={setWhen}
+                items={dates}
+              />
+            </div>
           </div>
-        </div>
+          <button className="primary" disabled={!!busy}>
+            Find shows <ArrowRight size={19} />
+          </button>
+          {saved.length > 0 && (
+            <Link className="savedLink" to="/fans/results?saved=1">
+              <Heart size={16} />
+              Saved shows
+            </Link>
+          )}
+        </form>
+        <Sponsor slot="home" city={place?.label} state={place?.state} />
       </div>
-    </>
+    </main>
   );
 }

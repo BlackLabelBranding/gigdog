@@ -1,0 +1,458 @@
+.shows {
+  --gold: #ffcf49;
+  --edge: #353535;
+  --dim: #b3b3b3;
+  background: #101011;
+  color: #f8f7f2;
+  min-height: 100svh;
+  font:
+    15px/1.45 system-ui,
+    sans-serif;
+  color-scheme: dark;
+  padding-bottom: 44px;
+}
+.shows .wrap {
+  max-width: 810px;
+  margin: auto;
+  padding: 0 24px;
+}
+.shows :focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+.shows :is(button, a) {
+  touch-action: manipulation;
+}
+.shows :is(button, a):hover {
+  color: var(--gold);
+}
+.shows :disabled {
+  opacity: 0.6;
+}
+.shows .sbar,
+.shows .line,
+.shows .showRow,
+.shows .showRow a,
+.shows .sponsor a,
+.shows .dateRow,
+.shows .lookup,
+.shows .actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.shows .sbar {
+  height: 76px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.shows
+  :is(
+    .brand,
+    .submit,
+    .switch,
+    .textAction,
+    .primary,
+    .actions button,
+    .savedLink
+  ) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+}
+.shows .brand {
+  letter-spacing: -0.35px;
+}
+.shows .submit,
+.shows .textAction,
+.shows .savedLink {
+  font-size: 14px;
+  color: var(--gold);
+  font-weight: 600;
+}
+.shows .hero {
+  height: 226px;
+  padding: 0 5%;
+  display: flex;
+  align-items: center;
+  border-radius: 20px 20px 0 0;
+  background:
+    linear-gradient(
+      90deg,
+      #1b1813 2%,
+      rgba(24, 20, 13, 0.85) 32%,
+      transparent 65%
+    ),
+    url("/stage.webp") right 33% / 70% auto no-repeat,
+    #1b1813;
+}
+.shows h1 {
+  font-size: 34px;
+  line-height: 1.09;
+  letter-spacing: -1.4px;
+  font-weight: 780;
+  overflow-wrap: anywhere;
+}
+.shows .hero h1 {
+  font-size: clamp(36px, 6vw, 58px);
+  line-height: 1;
+  letter-spacing: -0.055em;
+  font-weight: 820;
+  text-shadow: 0 1px 15px #0006;
+}
+.shows em {
+  color: var(--gold);
+  font-style: normal;
+}
+.shows .finder {
+  background: #1b1b1c;
+  border: 1px solid #ffffff12;
+  border-top: 0;
+  border-radius: 0 0 20px 20px;
+  padding: 18px 5% 30px;
+}
+.shows label,
+.shows h2 {
+  font-size: 15px;
+  font-weight: 640;
+}
+.shows .lookup,
+.shows select,
+.shows input[type="date"] {
+  border-radius: 10px;
+  border: 1px solid #444;
+  background: #111112;
+  min-height: 49px;
+  padding: 0 14px;
+  min-width: 0;
+  font-size: 16px;
+}
+.shows .lookup {
+  position: relative;
+  gap: 10px;
+  color: var(--dim);
+}
+.shows .lookup:focus-within {
+  border-color: var(--gold);
+}
+.shows .lookup input {
+  min-width: 0;
+  flex: 1;
+  outline: none;
+  color: white;
+  background: none;
+  height: 48px;
+}
+.shows .lookup button {
+  min-height: 40px;
+}
+.shows #suggestions {
+  position: absolute;
+  inset: calc(100% + 5px) 0 auto;
+  max-height: 225px;
+  overflow: auto;
+  background: #262627;
+  z-index: 3;
+  border-radius: 10px;
+  box-shadow: 0 15px 40px #000a;
+  border: 1px solid #555;
+}
+.shows #suggestions button {
+  display: block;
+  text-align: left;
+  padding: 10px 16px;
+  width: 100%;
+  color: white;
+}
+.shows #suggestions button:is(:hover, [aria-selected="true"]) {
+  background: #414141;
+  color: var(--gold);
+}
+.shows .switch {
+  font-size: 13px;
+  color: var(--dim);
+  gap: 4px;
+}
+.shows .browse {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.shows .browse input {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+.shows .options {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  gap: 22px;
+  margin: 8px 0 24px;
+}
+.shows .seg {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+.shows .options h2 {
+  margin-bottom: 8px;
+}
+.shows .seg button,
+.shows .actions button,
+.shows .dateRow > button {
+  flex: 1 0 auto;
+  font-size: 13px;
+  min-height: 44px;
+  white-space: nowrap;
+  background: #252526;
+  border: 1px solid #414142;
+  border-radius: 9px;
+  font-weight: 550;
+}
+.shows .dateRow > button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+}
+.shows button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: #ffcf4912;
+}
+.shows .primary,
+.shows .primary:hover {
+  font-size: 16px;
+  font-weight: 740;
+  min-height: 50px;
+  background: var(--gold);
+  color: #161410;
+  border-radius: 10px;
+  width: 100%;
+}
+.shows .primary:hover {
+  background: #ffdf82;
+}
+.shows .savedLink {
+  display: flex;
+  margin: 12px auto -10px;
+}
+.shows .sponsor {
+  margin: 20px 0;
+}
+.shows .sponsor a {
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  padding: 16px 22px;
+  background: linear-gradient(110deg, #222224, #171718);
+  gap: 16px;
+}
+.shows .sponsor span,
+.shows .showRow a > span {
+  flex: 1;
+  min-width: 0;
+}
+.shows .sponsor small {
+  display: block;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  font-size: 10px;
+  color: var(--dim);
+  font-weight: 650;
+  margin-bottom: 3px;
+}
+.shows .sponsor svg {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+.shows .tools {
+  border-top: 1px solid var(--edge);
+  margin-bottom: 8px;
+  padding-top: 7px;
+}
+.shows select.radius {
+  font-size: 14px;
+  min-height: 43px;
+  padding: 0 8px;
+  flex-shrink: 0;
+}
+.shows .dateRow {
+  margin: 16px 0 10px;
+  gap: 6px;
+}
+.shows .summary {
+  color: var(--dim);
+  font-size: 13px;
+  margin: 14px 0 20px;
+}
+.shows .day {
+  color: var(--gold);
+  font-size: 14px;
+  margin: 20px 0 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--edge);
+}
+.shows .showRow {
+  gap: 0;
+  border-bottom: 1px solid #ffffff10;
+}
+.shows .showRow a {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 0;
+}
+.shows .showRow strong {
+  font-size: 17px;
+  display: block;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.2px;
+}
+.shows .showRow small {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
+  margin-top: 3px;
+}
+.shows .showRow svg {
+  flex-shrink: 0;
+}
+.shows .showRow button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: none;
+  color: var(--dim);
+}
+.shows .showRow button[aria-pressed="true"] {
+  color: var(--gold);
+}
+.shows .notice {
+  text-align: center;
+  padding: 36px 0;
+}
+.shows .notice .textAction {
+  display: flex;
+  margin: auto;
+}
+.shows .detail {
+  overflow-wrap: anywhere;
+  padding: 20px 0;
+}
+.shows .detail h1 {
+  font-size: clamp(32px, 5vw, 50px);
+}
+.shows .detail h2 {
+  font-size: 21px;
+}
+.shows .detail p {
+  color: var(--dim);
+}
+.shows .detail .when {
+  margin: 12px 0 24px;
+  color: var(--gold);
+  font-weight: 600;
+}
+.shows .desc {
+  margin: 14px 0;
+  white-space: pre-wrap;
+}
+.shows .actions,
+.shows .detail .primary {
+  margin: 20px 0 0;
+  gap: 6px;
+}
+.shows [role="alert"] {
+  color: #ffc19d;
+  margin-bottom: 10px;
+}
+@media (max-width: 720px) {
+  .shows .wrap {
+    padding: 0 15px;
+  }
+  .shows .sbar {
+    height: 62px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .shows .brand img {
+    width: 24px;
+    height: 24px;
+  }
+  .shows .submit {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .shows .hero {
+    height: 155px;
+    background-size:
+      100%,
+      76% auto,
+      auto;
+    background-position:
+      center,
+      right 24%,
+      center;
+  }
+  .shows .hero h1 {
+    font-size: clamp(29px, 9vw, 46px);
+  }
+  .shows .finder {
+    padding: 8px 14px 18px;
+  }
+  .shows .options {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    margin: 1px 0 19px;
+  }
+  .shows .sponsor a {
+    padding: 14px;
+    gap: 12px;
+  }
+  .shows .sponsor strong {
+    font-size: 14px;
+  }
+  .shows .sponsor small {
+    letter-spacing: 0.75px;
+    font-size: 9px;
+  }
+  .shows .actions button {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .shows .showRow a {
+    gap: 7px;
+  }
+  .shows .showRow a > svg {
+    display: none;
+  }
+  .shows .showRow strong {
+    font-size: 16px;
+  }
+  .shows h1 {
+    font-size: 26px;
+    letter-spacing: -0.9px;
+  }
+  .shows .seg button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 365px) {
+  .shows .submit svg,
+  .shows .actions svg {
+    display: none;
+  }
+  .shows .brand,
+  .shows .submit {
+    font-size: 11px;
+  }
+  .shows .sbar {
+    gap: 2px;
+  }
+  .shows .seg button {
+    font-size: 11px;
+  }
+}
