@@ -1,4 +1,8 @@
-export function formatEventDate(datetime) {
+export function formatEventDate(datetime, day) {
+  if (!datetime && day) {
+    const date = new Date(day + 'T12:00:00');
+    return date.toLocaleDateString('en-US', {weekday:'short',month:'short',day:'numeric',year:'numeric'}) + ' · Check venue for time';
+  }
   if (!datetime) return '';
 
   const date = new Date(datetime);

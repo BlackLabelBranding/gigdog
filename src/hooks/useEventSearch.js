@@ -16,28 +16,6 @@ function cleanCity(input = "") {
   return noState.replace(/\s+/g, " ");
 }
 
-function yyyyMmDdUTC(d) {
-  try {
-    const dt = d instanceof Date ? d : new Date(d);
-    if (!Number.isFinite(dt.getTime())) return null;
-    const y = dt.getUTCFullYear();
-    const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
-    const day = String(dt.getUTCDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  } catch {
-    return null;
-  }
-}
-
-function isUpcomingByDate(event) {
-  const ts = event?.start_datetime || event?.date;
-  if (!ts) return true;
-  const evDay = yyyyMmDdUTC(ts);
-  if (!evDay) return true;
-  const today = yyyyMmDdUTC(new Date());
-  return evDay >= today;
-}
-
 async function getCoordsFromCitiesTable(state, city) {
   const st = normUpper(state);
   const ct = cleanCity(city);
@@ -51,7 +29,7 @@ async function getCoordsFromCitiesTable(state, city) {
     .from("cities")
     .select("lat,lng,city_name,state")
     .eq("state", st)
-    .ilike("city_name", `%${ct}%`)
+    .ilike("city_name", ct)
     .limit(1);
 
   if (error) {
@@ -103,88 +81,24 @@ export function useEventSearch(state, city, radius, userLat = null, userLng = nu
           }
         }
 
-        const haveCenter = centerLat != null && centerLng != null;
-
-        // 2) Fetch approved events
-        // KEY CHANGE:
-        // - Use the GigDog event cards VIEW so we always receive card_image_url
-        // - If radiusMiles > 0 and we have a center, do NOT filter by state (cross-state allowed)
-        let query = supabase
-          .from("v_gigdog_event_cards")
-          .select("*")
-          .eq("status", "approved")
-          .order("start_datetime", { ascending: true, nullsFirst: false });
-
-        if (!(radiusMiles > 0 && haveCenter)) {
-          // only apply state filter for exact matching mode
-          if (st) query = query.eq("state", st);
+        const today = new Date();
+        const first_day = new Date(today.getTime() - today.getTimezoneOffset()*60000)
+          .toISOString().slice(0,10);
+        const rows = new Map();
+        const size = 500;
+        for (let offset=0; !cancelled; offset+=size) {
+          const {data,error} = await supabase.rpc("gigdog_nearby_v1", {
+            st, ct, y:centerLat, x:centerLng, miles:radiusMiles, first_day
+          }).order("day").order("start_datetime").order("id").range(offset,offset+size-1);
+          if(error) throw error;
+          for(const ev of data) {
+            const distance = [ev.lat,ev.lng,centerLat,centerLng].every(v=>v!=null)
+              ? calculateDistance(centerLat,centerLng,ev.lat,ev.lng) : null;
+            rows.set(ev.id,{...ev,distance});
+          }
+          if(data.length<size) break;
         }
-
-        const { data, error: fetchError } = await query;
-        if (fetchError) throw fetchError;
-
-        // 3) upcoming filter by calendar date
-        const upcoming = (data || []).filter(isUpcomingByDate);
-
-        // 4) attach distance
-        const withDistance = await Promise.all(
-          upcoming.map(async (ev) => {
-            let evLat = ev.lat ?? null;
-            let evLng = ev.lng ?? null;
-
-            if (evLat == null || evLng == null) {
-              // If event has no coords, try to resolve from cities table
-              const evSt = normUpper(ev.state || "");
-              const evCt = cleanCity(ev.city || "");
-              if (evSt && evCt) {
-                const evCoords = await getCoordsFromCitiesTable(evSt, evCt);
-                if (evCoords) {
-                  evLat = evCoords.lat;
-                  evLng = evCoords.lng;
-                }
-              }
-            }
-
-            let distance = null;
-            if (haveCenter && evLat != null && evLng != null) {
-              const d = calculateDistance(centerLat, centerLng, evLat, evLng);
-              distance = Number.isFinite(d) ? d : null;
-            }
-
-            return { ...ev, distance };
-          })
-        );
-
-        // 5) filter results
-        let finalEvents = [];
-
-        if (radiusMiles > 0 && haveCenter) {
-          // Radius mode: cross-state allowed
-          finalEvents = withDistance
-            .filter((ev) => ev.distance != null && ev.distance <= radiusMiles)
-            .sort((a, b) => {
-              const ta = new Date(a.start_datetime || 0).getTime() || 0;
-              const tb = new Date(b.start_datetime || 0).getTime() || 0;
-              if (ta !== tb) return ta - tb;
-              return (a.distance ?? 0) - (b.distance ?? 0);
-            });
-        } else {
-          // Exact mode: match city + state
-          finalEvents = withDistance
-            .filter(
-              (ev) =>
-                normLower(cleanCity(ev.city)) === normLower(ct) &&
-                normUpper(ev.state) === st
-            )
-            .sort((a, b) => {
-              const ta = new Date(a.start_datetime || 0).getTime() || 0;
-              const tb = new Date(b.start_datetime || 0).getTime() || 0;
-              if (ta !== tb) return ta - tb;
-              return (a.distance ?? 0) - (b.distance ?? 0);
-            });
-        }
-
-        if (!cancelled) setEvents(finalEvents);
+        if(!cancelled) setEvents([...rows.values()]);
       } catch (err) {
         console.error("[useEventSearch] Error:", err);
         if (!cancelled) setError(err);

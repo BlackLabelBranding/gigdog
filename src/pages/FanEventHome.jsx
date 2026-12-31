@@ -55,8 +55,8 @@ export default function FanEventHome() {
       setCitiesLoading(true);
       try {
         const { data, error } = await supabase
-          .from("cities")
-          .select("id, city_name, state")
+          .from("gigdog_cities_v1")
+          .select("city_name, state")
           .eq("state", stateCode)
           .order("city_name", { ascending: true })
           .limit(5000);

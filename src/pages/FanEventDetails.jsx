@@ -11,6 +11,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { formatEventDate } from '@/utils/dateHelpers';
 
 const SOURCE_BADGES = {
+  website: { label: 'Venue calendar', color: 'text-blue-300' },
   manual: { label: 'Manual', color: 'bg-blue-500/20 text-blue-300 border-blue-500/30' },
   bandsintown: { label: 'Bandsintown', color: 'bg-purple-500/20 text-purple-300 border-purple-500/30' },
   ticketmaster: { label: 'Ticketmaster', color: 'bg-green-500/20 text-green-300 border-green-500/30' },
@@ -33,14 +34,13 @@ function FanEventDetails() {
     try {
       setLoading(true);
       const { data, error } = await supabase
-        .from('events')
+        .from('gigdog_listings_v1')
         .select('*')
         .eq('id', id)
-        .eq('status', 'approved')
         .single();
 
       if (error) throw error;
-      setEvent(data);
+      setEvent({...data,image_url: /^https:\/\//.test(data.card_image_url) ? data.card_image_url : null});
     } catch (error) {
       console.error('Error fetching event:', error);
       toast({
@@ -141,7 +141,7 @@ function FanEventDetails() {
                 <div>
                   <div className="text-sm text-gray-400 mb-1">Date & Time</div>
                   <div className="text-xl font-semibold text-white">
-                    {formatEventDate(event.start_datetime)}
+                    {formatEventDate(event.start_datetime,event.day)}
                   </div>
                 </div>
               </div>
@@ -182,13 +182,13 @@ function FanEventDetails() {
               <ShareButtons eventId={event.id} eventTitle={event.title} />
             </div>
 
-            <button
+            {event.start_datetime && <button
               onClick={() => setShowReportModal(true)}
               className="flex items-center gap-2 text-gray-400 hover:text-[#D4AF37] transition-colors"
             >
               <Flag className="w-4 h-4" />
               Report incorrect info
-            </button>
+            </button>}
           </motion.div>
         </div>
       </div>

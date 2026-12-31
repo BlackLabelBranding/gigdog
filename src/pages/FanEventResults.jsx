@@ -35,23 +35,9 @@ function FanEventResults() {
   const { events, loading, error } = useEventSearch(state, city, radius, userLat, userLng);
 
   // Client-side date filtering on top of the geo-filtered results
-  const filteredEvents = events.filter((event) => {
-    const eventTs = new Date(event.start_datetime || event.date).getTime();
-
-    if (startDate) {
-      const filterStart = new Date(startDate);
-      filterStart.setHours(0, 0, 0, 0);
-      if (Number.isFinite(eventTs) && eventTs < filterStart.getTime()) return false;
-    }
-
-    if (endDate) {
-      const filterEnd = new Date(endDate);
-      filterEnd.setHours(23, 59, 59, 999);
-      if (Number.isFinite(eventTs) && eventTs > filterEnd.getTime()) return false;
-    }
-
-    return true;
-  });
+  const filteredEvents = events.filter(({day}) =>
+    (!startDate || day >= startDate) && (!endDate || day <= endDate)
+  );
 
   // Radius options (miles)
   const radiusOptions = [10, 25, 50, 75, 100, 150, 200];
