@@ -120,7 +120,7 @@ export default function FanEventDetails() {
             <div className="detail">
               <h1>{ev.title}</h1>
               <p className="when">
-                {formatEventDate(ev.start_datetime, ev.day)}
+                {formatEventDate(ev.start_datetime, ev.day, ev)}
               </p>
               <h2>{ev.venue_name}</h2>
               <p>
