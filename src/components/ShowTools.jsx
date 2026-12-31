@@ -1,3 +1,6 @@
+import { supabase } from "@/lib/customSupabaseClient";
+import { calculateDistance } from "@/utils/haversine";
+import { chooseAd } from "./adSelection.mjs";
 import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Mic2, Shirt, Megaphone, Plus } from "lucide-react";
@@ -92,43 +95,158 @@ const house = {
     icon: Megaphone,
   },
 };
-// Paid creative can target a slot and market. The first eligible campaign
-// replaces the house creative. No GPS coordinates or tracking pixels.
-const campaigns = [];
-export function Sponsor({ slot, index = 0, city, state }) {
-  const today = dateKey(new Date());
-  const ad =
-    campaigns.find(
-      (a) =>
-        a.slot === slot &&
-        (!a.city || a.city === city) &&
-        (!a.state || a.state === state) &&
-        a.start <= today &&
-        a.end >= today &&
-        a.url.startsWith("https://"),
-    ) ||
-    (slot === "home"
-      ? house.print
-      : slot === "detail"
-        ? house.booking
-        : [house.agency, house.print, house.booking][index % 3]);
-  const Icon = ad.icon || Megaphone;
+// All placements share a single request and refresh on focus or after a minute.
+let live = null,
+  pending = false,
+  last = 0,
+  timer;
+const subscribers = new Set();
+const offset = Math.floor(Math.random() * 100000);
+async function refresh() {
+  if (pending || document.hidden || Date.now() - last < 15000) return;
+  pending = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6000);
+  try {
+    const { data, error } = await supabase
+      .rpc("gigdog_live_ads")
+      .abortSignal(controller.signal);
+    live = error ? null : data;
+  } catch {
+    live = null;
+  } finally {
+    last = Date.now();
+    pending = false;
+    clearTimeout(timeout);
+    subscribers.forEach((fn) => fn());
+  }
+}
+function subscribe(notify) {
+  subscribers.add(notify);
+  if (subscribers.size === 1) {
+    refresh();
+    timer = setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", refresh);
+  }
+  return () => {
+    subscribers.delete(notify);
+    if (!subscribers.size) {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    }
+  };
+}
+const snapshot = () => live;
+function signal(ad, token, clicked) {
+  if (!ad.id || !token) return;
+  supabase
+    .rpc("gigdog_ad_signal", {
+      campaign: ad.id,
+      view_key: token,
+      clicked_link: clicked,
+      version_no: ad.revision,
+    })
+    .then(
+      () => {},
+      () => {},
+    );
+}
+function Placement({ ad }) {
+  const anchor = React.useRef(null);
+  const [token] = React.useState(() => globalThis.crypto?.randomUUID?.());
+  const [broken, hide] = React.useState(false);
+  React.useEffect(() => {
+    if (!ad.id || !token || !window.IntersectionObserver) return;
+    let visible = false,
+      sent = false,
+      timeout;
+    function update() {
+      clearTimeout(timeout);
+      if (!sent && visible && !document.hidden)
+        timeout = setTimeout(() => {
+          sent = true;
+          signal(ad, token, false);
+        }, 1000);
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.intersectionRatio >= 0.5;
+        update();
+      },
+      { threshold: 0.5 },
+    );
+    observer.observe(anchor.current);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(timeout);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [ad.id, ad.revision, token]);
+  const Icon =
+    ad.icon ||
+    (ad.name === "Print Art & More"
+      ? Shirt
+      : ad.name === "Black Label Entertainment"
+        ? Mic2
+        : Megaphone);
+  const url = ad.click_url || ad.url;
+  if (!/^(https:\/\/|mailto:)/i.test(url)) return null;
   return (
-    <aside className="sponsor" aria-label="Sponsored">
+    <aside className="sponsor" aria-label="Sponsored" ref={anchor}>
       <a
-        href={ad.url}
-        target={ad.url.startsWith("https:") ? "_blank" : undefined}
+        href={url}
+        onClick={() => signal(ad, token, true)}
+        target={url.startsWith("https:") ? "_blank" : undefined}
         rel="sponsored noopener noreferrer"
       >
-        <Icon size={23} />
-        <span>
+        {ad.image_path && !broken ? (
+          <img
+            src={
+              supabase.storage.from("gigdog-ads").getPublicUrl(ad.image_path)
+                .data.publicUrl
+            }
+            width="42"
+            height="42"
+            loading="lazy"
+            onError={() => hide(true)}
+            alt=""
+            style={{ objectFit: "contain", height: 42, flexShrink: 0 }}
+          />
+        ) : (
+          <Icon size={23} />
+        )}
+        <span style={{ overflowWrap: "anywhere" }}>
           <small>Sponsored · {ad.name}</small>
-          <strong>{ad.title}</strong>
+          <strong>{ad.headline || ad.title}</strong>
         </span>
         <ArrowUpRight size={18} />
       </a>
     </aside>
   );
+}
+export function Sponsor({ slot, index = 0, city, state, point }) {
+  const ads = React.useSyncExternalStore(subscribe, snapshot);
+  const ad =
+    ads === null
+      ? slot === "home"
+        ? house.print
+        : slot === "detail"
+          ? house.booking
+          : [house.agency, house.print, house.booking][index % 3]
+      : chooseAd(
+          ads,
+          slot,
+          city,
+          state,
+          point,
+          index,
+          offset,
+          calculateDistance,
+        );
+  return ad ? (
+    <Placement key={(ad.id || ad.name) + "-" + ad.revision} ad={ad} />
+  ) : null;
 }
 
 export function useSaved() {

@@ -29,7 +29,7 @@ export default function FanEventResults() {
   const [start, end] = custom ? [q.get("from"), q.get("to")] : range(when);
   const [ids, toggle] = useSaved(),
     [retry, setRetry] = useState(0);
-  const { events, loading, error } = useEventSearch(
+  const { events, loading, error, center } = useEventSearch(
     state,
     city,
     radius,
@@ -244,6 +244,7 @@ export default function FanEventResults() {
                   {(i + 1) % 10 === 0 && (
                     <Sponsor
                       slot="results"
+                      point={center}
                       city={city}
                       state={state}
                       index={Math.floor(i / 10)}
