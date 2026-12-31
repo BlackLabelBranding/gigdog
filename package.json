@@ -5,12 +5,12 @@
   "type": "module",
 
   "engines": {
-    "node": "20.x"
+    "node": "24.x"
   },
 
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node .github/scripts/check-pack.cjs && vite build",
     "preview": "vite preview"
   },
 
